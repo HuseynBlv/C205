@@ -21,7 +21,7 @@
 --     '*/5 * * * *',
 --     $$
 --     select net.http_get(
---       url := 'https://c205.usg.az/api/cron/send-emails',
+--       url := 'https://reserve.usg.az/api/cron/send-emails',
 --       headers := jsonb_build_object('Authorization', 'Bearer <CRON_SECRET value>')
 --     );
 --     $$

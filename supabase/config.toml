@@ -67,8 +67,8 @@ content_path = "./supabase/templates/recovery.html"
 project_id = "huxclffxxtbhawiajsxm"
 
 [remotes.production.auth]
-site_url = "https://c205.usg.az"
-additional_redirect_urls = ["https://c205.usg.az/**", "https://c205.vercel.app/**"]
+site_url = "https://reserve.usg.az"
+additional_redirect_urls = ["https://reserve.usg.az/**", "https://c205.vercel.app/**"]
 
 # Resolves the free-tier "Email template modification is not available ...
 # using the default email provider" rejection that previously blocked any
@@ -84,7 +84,10 @@ additional_redirect_urls = ["https://c205.usg.az/**", "https://c205.vercel.app/*
 # literal key is never committed here. Must be a real exported shell env
 # var (not just present in .env.local, which only Next.js itself reads)
 # whenever `config push` runs. admin_email must be on the now-verified
-# mail.c205.usg.az domain.
+# mail.c205.usg.az domain. That sending domain deliberately outlived the
+# app's move to reserve.usg.az — its Resend DNS records (DKIM TXT at
+# resend._domainkey.mail, SPF TXT + MX at send.mail) must stay in
+# Cloudflare even though c205.usg.az itself no longer points anywhere.
 [remotes.production.auth.email.smtp]
 enabled = true
 host = "smtp.resend.com"
