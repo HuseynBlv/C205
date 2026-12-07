@@ -94,6 +94,9 @@ export function ReservationPanel({
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const [details, setDetails] = useState<ReservationDetailsResult | null>(null);
   const [loading, setLoading] = useState(false);
+  // When `details` was fetched — the "has this already ended?" check below
+  // compares against this rather than calling Date.now() during render.
+  const [fetchedAtMs, setFetchedAtMs] = useState<number | null>(null);
   // Bumped after a successful action (approve/reject/cancel/modify) taken
   // from inside this panel — those actions call revalidatePath, which
   // refreshes the calendar's own event list, but this panel's `details`
@@ -105,6 +108,8 @@ export function ReservationPanel({
   // reading the code.
   const [refreshKey, setRefreshKey] = useState(0);
   const refetch = () => setRefreshKey((k) => k + 1);
+  const hasEnded =
+    details !== null && fetchedAtMs !== null && new Date(details.reservation.ends_at).getTime() <= fetchedAtMs;
   const prevIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -129,6 +134,7 @@ export function ReservationPanel({
       getReservationDetailsAction(reservationId).then((result) => {
         if (active) {
           setDetails(result);
+          setFetchedAtMs(Date.now());
           setLoading(false);
         }
       });
@@ -247,7 +253,13 @@ export function ReservationPanel({
                 </p>
               ) : null}
 
-              {details ? (
+              {details && hasEnded ? (
+                <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+                  This reservation has already ended, so it can no longer be changed.
+                </p>
+              ) : null}
+
+              {details && !hasEnded ? (
                 <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
                   {details.tier === "admin" && details.reservation.status === "PENDING" ? (
                     <>

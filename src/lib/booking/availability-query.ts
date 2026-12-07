@@ -84,3 +84,31 @@ export async function getDayAvailabilityAction(input: {
     },
   };
 }
+
+/** Every room-local date (YYYY-MM-DD) from today onward that has at least
+ * one published availability window — lets the request form's date picker
+ * grey out days that can't be booked at all. Advisory, like everything
+ * else the form shows: submit_request still re-checks the exact interval. */
+export async function getOpenDatesAction(input: {
+  roomId: string;
+}): Promise<{ ok: true; data: string[] } | { ok: false; error: string }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("availability_windows")
+    .select("starts_at,ends_at")
+    .eq("room_id", input.roomId)
+    .gt("ends_at", new Date().toISOString());
+
+  if (error) {
+    return { ok: false, error: "Couldn't load open dates." };
+  }
+
+  const dates = new Set<string>();
+  for (const row of data ?? []) {
+    const first = formatInTimeZone(new Date(row.starts_at), ROOM_TIMEZONE, "yyyy-MM-dd");
+    // Exclusive end: a window ending exactly at midnight doesn't open the next day.
+    const last = formatInTimeZone(new Date(new Date(row.ends_at).getTime() - 1), ROOM_TIMEZONE, "yyyy-MM-dd");
+    for (let d = first; d <= last; d = addDays(d, 1)) dates.add(d);
+  }
+  return { ok: true, data: Array.from(dates).sort() };
+}

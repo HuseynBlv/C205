@@ -75,6 +75,9 @@ interface HoverPreview {
   id: string;
   x: number;
   y: number;
+  /** Shown under the event instead of above it, when there isn't room
+   * above without covering the day header. */
+  below: boolean;
   title: string;
   timeRange: string;
 }
@@ -193,6 +196,18 @@ export function CalendarView({
       return computeDaySummary(events, dateStr, elapsed);
     };
   }, [events, nowMs, todayBakuKey]);
+
+  // Open-hours background events that already ended keep their shading
+  // but lose their "Available"/label text, so neither the grid nor a
+  // screen reader still presents them as open.
+  const displayEvents = useMemo(() => {
+    if (nowMs === null) return events;
+    const nowNaive = formatInTimeZone(nowMs, ROOM_TIMEZONE, "yyyy-MM-dd'T'HH:mm:ss");
+    return events.map((ev) => {
+      const kind = (ev.extendedProps as { kind?: string } | undefined)?.kind;
+      return kind === "window" && typeof ev.end === "string" && ev.end <= nowNaive ? { ...ev, title: "" } : ev;
+    });
+  }, [events, nowMs]);
 
   const focusedSummary = useMemo(() => daySummaryFor(focusedDate), [daySummaryFor, focusedDate]);
 
@@ -381,10 +396,14 @@ export function CalendarView({
 
     info.el.addEventListener("mouseenter", () => {
       const rect = info.el.getBoundingClientRect();
+      const header = document.querySelector(".c205-calendar .fc-col-header")?.getBoundingClientRect();
+      // The preview is ~4rem tall; flip it below when it would overlap the day header.
+      const below = rect.top - 72 < (header?.bottom ?? 0);
       setHoverPreview({
         id: info.event.id,
         x: rect.left + rect.width / 2,
-        y: rect.top,
+        y: below ? rect.bottom : rect.top,
+        below,
         title: kind === "approved" ? `${ROOM_NAME} is reserved` : `${ROOM_NAME} has a pending request`,
         timeRange: formatEventTimeRange(info.event.start, info.event.end),
       });
@@ -498,7 +517,7 @@ export function CalendarView({
         <span
           className={cn(
             "flex size-6 items-center justify-center rounded-full text-xs font-medium",
-            today ? "cal-today-badge" : arg.isOther ? "text-muted-foreground/50" : "text-foreground",
+            today ? "cal-today-badge" : arg.isOther || arg.isPast ? "text-muted-foreground/50" : "text-foreground",
           )}
         >
           {arg.dayNumberText.replace(/\D/g, "")}
@@ -555,7 +574,7 @@ export function CalendarView({
               allDaySlot={false}
               businessHours={businessHours}
               nowIndicator
-              events={events}
+              events={displayEvents}
               eventDisplay="block"
               dayMaxEventRows={3}
               selectable
@@ -575,7 +594,7 @@ export function CalendarView({
 
         {hoverPreview ? (
           <div
-            className="cal-hover-preview hidden md:block"
+            className={cn("cal-hover-preview hidden md:block", hoverPreview.below && "cal-hover-preview-below")}
             style={{ left: hoverPreview.x, top: hoverPreview.y }}
             role="presentation"
           >

@@ -8,6 +8,7 @@ import { CancelReservationButton } from "@/components/requests/cancel-reservatio
 import { fixtureReservations, fixtureCurrentUser } from "@/lib/fixtures/data";
 import { ROOM_NAME, ROOM_TIMEZONE, useFixtures } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
+import { hasEnded } from "@/lib/booking/timezone";
 import { getVerifiedUser } from "@/lib/auth/dal";
 import type { Reservation } from "@/lib/booking/actions";
 import type { ReservationRequest } from "@/lib/types";
@@ -84,7 +85,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         <CardContent className="space-y-5 p-5">
           <div className="flex items-center justify-between">
             <ReservationStatusBadge status={request.status} />
-            {!useFixtures && request.status === "APPROVED" ? (
+            {!useFixtures && request.status === "APPROVED" && !hasEnded(request.endsAt) ? (
               <CancelReservationButton reservationId={request.id} expectedVersion={version} />
             ) : null}
           </div>
@@ -101,7 +102,9 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
 
           <div className="flex items-start gap-2.5 text-sm">
             <Users className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <p>{request.participantCount} participants</p>
+            <p>
+              {request.participantCount} {request.participantCount === 1 ? "participant" : "participants"}
+            </p>
           </div>
 
           <div className="flex items-start gap-2.5 text-sm">

@@ -44,12 +44,16 @@ const STATUS_META: Record<SlotStatus, { label: string; icon: React.ElementType; 
  * availability / blocks / anonymized occupancy for the selected day.
  */
 export function TimeSlotPicker({
+  kind,
   value,
   onChange,
   disabled,
   getStatus,
   "aria-label": ariaLabel,
 }: {
+  /** A start can't be at closing time, nor an end at opening time — both
+   * would leave a zero-length booking. Omit to offer the full range. */
+  kind?: "start" | "end";
   value?: string;
   onChange: (value: string, sourceEl: HTMLButtonElement) => void;
   disabled?: boolean;
@@ -80,7 +84,9 @@ export function TimeSlotPicker({
       className="flex gap-1.5 overflow-x-auto rounded-lg border border-border bg-muted/40 p-1.5"
       style={{ scrollSnapType: "x proximity" }}
     >
-      {options.map((option) => {
+      {options
+        .filter((o) => !(kind === "start" && o.value === ROOM_CLOSE_TIME) && !(kind === "end" && o.value === ROOM_OPEN_TIME))
+        .map((option) => {
         const selected = value === option.value;
         const status = getStatus?.(option.value);
         const meta = status ? STATUS_META[status] : null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CalendarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -16,18 +17,22 @@ export function DateField({
   onChange,
   disabled,
   fromDate,
+  isDateDisabled,
   placeholder = "Pick a date",
 }: {
   value?: string;
   onChange: (value: string | undefined) => void;
   disabled?: boolean;
   fromDate?: Date;
+  /** Extra per-day rule on top of `fromDate`, e.g. "no open hours". */
+  isDateDisabled?: (date: Date) => boolean;
   placeholder?: string;
 }) {
+  const [open, setOpen] = useState(false);
   const selected = value ? new Date(`${value}T00:00:00`) : undefined;
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -53,10 +58,15 @@ export function DateField({
         <Calendar
           mode="single"
           selected={selected}
-          onSelect={(date) =>
-            onChange(date ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : undefined)
-          }
-          disabled={fromDate ? { before: fromDate } : undefined}
+          onSelect={(date) => {
+            onChange(date ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : undefined);
+            // Close so the popover doesn't sit on top of the time slots below.
+            if (date) setOpen(false);
+          }}
+          disabled={[
+            ...(fromDate ? [{ before: fromDate }] : []),
+            ...(isDateDisabled ? [isDateDisabled] : []),
+          ]}
           autoFocus
         />
       </PopoverContent>

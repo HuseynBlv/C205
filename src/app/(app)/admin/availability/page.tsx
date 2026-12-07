@@ -22,6 +22,7 @@ import { EditWindowDialog } from "@/app/(app)/admin/availability/edit-window-dia
 import { EditBlockDialog } from "@/app/(app)/admin/availability/edit-block-dialog";
 import { RemoveButton } from "@/app/(app)/admin/availability/remove-button";
 import type { Tables } from "@/lib/supabase/database.types";
+import { hasEnded } from "@/lib/booking/timezone";
 
 function formatDate(dateStr: string) {
   return new Date(`${dateStr}T00:00:00`).toLocaleDateString("en-US", {
@@ -62,8 +63,16 @@ async function RealAvailability({ roomId }: { roomId: string }) {
     return <ErrorState description="We couldn't load availability just now." />;
   }
 
-  const windowRows = (windows ?? []) as Tables<"availability_windows">[];
-  const blockRows = (blocks ?? []) as Tables<"blocked_intervals">[];
+  // Past entries can't affect any booking any more — listed separately,
+  // read-only, so the list leads with what's actually upcoming.
+  const allWindows = (windows ?? []) as Tables<"availability_windows">[];
+  const allBlocks = (blocks ?? []) as Tables<"blocked_intervals">[];
+  const windowRows = allWindows.filter((w) => !hasEnded(w.ends_at));
+  const blockRows = allBlocks.filter((b) => !hasEnded(b.ends_at));
+  const pastRows = [
+    ...allWindows.filter((w) => hasEnded(w.ends_at)).map((w) => ({ id: w.id, title: w.label ?? "Availability window", kind: "Open" as const, starts_at: w.starts_at, ends_at: w.ends_at })),
+    ...allBlocks.filter((b) => hasEnded(b.ends_at)).map((b) => ({ id: b.id, title: b.reason, kind: "Blocked" as const, starts_at: b.starts_at, ends_at: b.ends_at })),
+  ].sort((a, b) => b.starts_at.localeCompare(a.starts_at));
 
   return (
     <div className="space-y-6">
@@ -88,7 +97,7 @@ async function RealAvailability({ roomId }: { roomId: string }) {
       {windowRows.length === 0 && blockRows.length === 0 ? (
         <EmptyState
           icon={DoorOpen}
-          title="No availability published"
+          title="No upcoming availability published"
           description="Publish open hours for C205 so authorized users can submit requests."
         />
       ) : (
@@ -131,6 +140,24 @@ async function RealAvailability({ roomId }: { roomId: string }) {
           ))}
         </div>
       )}
+
+      {pastRows.length > 0 ? (
+        <details>
+          <summary className="cursor-pointer text-sm text-muted-foreground">
+            Past availability and blocks ({pastRows.length})
+          </summary>
+          <div className="mt-3 space-y-2">
+            {pastRows.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground">
+                <span className="min-w-0">
+                  <span className="font-medium">{r.title}</span> · {formatRange(r.starts_at, r.ends_at)}
+                </span>
+                <Badge variant="outline">{r.kind}</Badge>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }

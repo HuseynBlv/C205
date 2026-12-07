@@ -75,7 +75,7 @@ export function PublishAvailabilityForm({ roomId }: { roomId: string }) {
             <Label htmlFor="avail-label">Label (optional)</Label>
             <Input
               id="avail-label"
-              placeholder="Weekday hours"
+              placeholder="e.g. Exam week hours"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
             />

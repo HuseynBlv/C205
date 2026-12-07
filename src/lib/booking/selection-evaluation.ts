@@ -1,6 +1,6 @@
 import { ROOM_NAME } from "@/lib/config";
 import { roomLocalToUtcIso } from "@/lib/booking/timezone";
-import { mapBookingError } from "@/lib/booking/errors";
+import { mapBookingError, SHORT_NOTICE_NOTE } from "@/lib/booking/errors";
 import { evaluateRequestedRange } from "@/lib/booking/slot-status";
 import { getDayAvailabilityAction } from "@/lib/booking/availability-query";
 import type { CalendarSelection } from "@/components/calendar/selection-panel";
@@ -52,7 +52,11 @@ export async function evaluateTimeSelection(input: {
     nowMs: Date.now(),
   });
 
-  if (evaluation.code === "OUTSIDE_AVAILABILITY" || evaluation.code === "RESERVATION_CONFLICT") {
+  if (
+    evaluation.code === "OUTSIDE_AVAILABILITY" ||
+    evaluation.code === "RESERVATION_CONFLICT" ||
+    evaluation.code === "EXTENDED_MEETING_BUFFER_REQUIRED"
+  ) {
     return { date, startTime, endTime, blockedReason: mapBookingError(evaluation.code), note: null };
   }
 
@@ -66,6 +70,8 @@ export async function evaluateTimeSelection(input: {
         ? mapBookingError("ADVANCE_NOTICE_REQUIRED")
         : evaluation.overlapsPending
           ? "This overlaps another pending request — you can still request it; USG decides in submission order."
-          : null,
+          : evaluation.shortNotice
+            ? SHORT_NOTICE_NOTE
+            : null,
   };
 }

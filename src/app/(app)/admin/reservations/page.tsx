@@ -10,6 +10,7 @@ import { ReservationStatusBadge } from "@/components/status/status-badge";
 import { getCurrentProfile, isActiveAdmin } from "@/lib/auth/dal";
 import { useFixtures, ROOM_TIMEZONE } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
+import { hasEnded } from "@/lib/booking/timezone";
 import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { getConflictWarnings } from "@/lib/booking/actions";
 import type { Reservation } from "@/lib/booking/actions";
@@ -99,7 +100,7 @@ async function RealAdminReservations({ roomId }: { roomId: string | null }) {
                           </Button>
                         }
                       />
-                      {r.status === "APPROVED" ? (
+                      {r.status === "APPROVED" && !hasEnded(r.ends_at) ? (
                         <AdminCancelButton reservationId={r.id} expectedVersion={r.version} />
                       ) : null}
                       <ArchiveButton reservationId={r.id} expectedVersion={r.version} />

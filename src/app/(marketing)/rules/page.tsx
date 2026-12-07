@@ -1,20 +1,16 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ROOM_NAME } from "@/lib/config";
 
 export const metadata = { title: `Internal Rules for ${ROOM_NAME}` };
 
-const USG_URL = "https://www.usg.az";
+const RESERVATION_URL = "https://reserve.usg.az";
 
-function UsgLink() {
+function ReservationLink() {
   return (
-    <a
-      href={USG_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="font-medium text-primary underline-offset-4 hover:underline"
-    >
-      {USG_URL}
-    </a>
+    <Link href="/requests/new" className="font-medium text-primary underline-offset-4 hover:underline">
+      {RESERVATION_URL.replace("https://", "")}
+    </Link>
   );
 }
 
@@ -33,7 +29,7 @@ const sections: Section[] = [
     body: [
       <>
         Professional, organizational, and official meetings should be registered through the C205
-        reservation system available on the official USG website <UsgLink />
+        reservation system at <ReservationLink />
       </>,
       "Registered reservations shall have priority over unregistered use of the room. Meeting organizers are therefore strongly encouraged to register their meetings in advance to avoid scheduling conflicts or interruptions.",
     ],
@@ -155,7 +151,7 @@ export default function RulesPage() {
 
       <p className="mt-10 border-t border-border pt-5 text-sm leading-relaxed text-muted-foreground">
         For more information regarding Room C205, including reservations and room-use procedures,
-        please visit the USG website (<UsgLink />) and navigate to the “C205” section.
+        please use the C205 reservation system at <ReservationLink />.
       </p>
     </div>
   );

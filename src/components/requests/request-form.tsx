@@ -29,8 +29,8 @@ import { fixtureAvailability } from "@/lib/fixtures/data";
 import { ROOM_NAME, ROOM_TIMEZONE, useFixtures } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { submitRequestAction } from "@/lib/booking/actions";
-import { getDayAvailabilityAction } from "@/lib/booking/availability-query";
-import { mapBookingError } from "@/lib/booking/errors";
+import { getDayAvailabilityAction, getOpenDatesAction } from "@/lib/booking/availability-query";
+import { mapBookingError, SHORT_NOTICE_NOTE } from "@/lib/booking/errors";
 import {
   EMPTY_DAY_AVAILABILITY,
   evaluateRequestedRange,
@@ -39,12 +39,18 @@ import {
 } from "@/lib/booking/slot-status";
 import { roomLocalToUtcIso } from "@/lib/booking/timezone";
 
+const PURPOSE_MAX_LENGTH = 500;
+
 const requestSchema = z
   .object({
     date: z.string().min(1, "Pick a date."),
     startTime: z.string().min(1, "Pick a start time."),
     endTime: z.string().min(1, "Pick an end time."),
-    purpose: z.string().min(3, "Describe the purpose of the meeting."),
+    purpose: z
+      .string()
+      .trim()
+      .min(3, "Describe the purpose of the meeting.")
+      .max(PURPOSE_MAX_LENGTH, `Keep the purpose under ${PURPOSE_MAX_LENGTH} characters.`),
     participantCount: z.number().int().min(1, "Enter at least 1 participant."),
   })
   .refine((data) => data.endTime > data.startTime, {
@@ -95,7 +101,15 @@ const CLIENT_VALIDATION_COPY: Record<string, { tone: "destructive" | "info"; tex
   OUTSIDE_AVAILABILITY: { tone: "destructive", text: mapBookingError("OUTSIDE_AVAILABILITY") },
   RESERVATION_CONFLICT: { tone: "destructive", text: mapBookingError("RESERVATION_CONFLICT") },
   ADVANCE_NOTICE_REQUIRED: { tone: "destructive", text: mapBookingError("ADVANCE_NOTICE_REQUIRED") },
+  EXTENDED_MEETING_BUFFER_REQUIRED: {
+    tone: "destructive",
+    text: mapBookingError("EXTENDED_MEETING_BUFFER_REQUIRED"),
+  },
 };
+
+function toDateKey(date: Date): string {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 
 export interface RequestFormInitialSelection {
   date?: string;
@@ -147,6 +161,22 @@ export function RequestForm({
   });
 
   const values = useWatch({ control });
+
+  // Dates with any published open hours, so the date picker can grey out
+  // days nobody could book anyway. Null until loaded (or on failure) —
+  // the picker then falls back to only disabling past dates, and the
+  // per-day fetch below still reports "no availability" as before.
+  const [openDates, setOpenDates] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (useFixtures) {
+      void Promise.resolve().then(() => setOpenDates(new Set(fixtureAvailability.filter((w) => !w.isBlocked).map((w) => w.date))));
+      return;
+    }
+    if (!roomId) return;
+    void getOpenDatesAction({ roomId }).then((result) => {
+      if (result.ok) setOpenDates(new Set(result.data));
+    });
+  }, [roomId]);
 
   const [day, setDay] = useState<DayAvailability>(EMPTY_DAY_AVAILABILITY);
   const [dayLoading, setDayLoading] = useState(false);
@@ -226,6 +256,8 @@ export function RequestForm({
         tone: "info",
         text: "This overlaps another pending request. You can still submit — USG decides in submission order, and only one of you will end up approved.",
       };
+    } else if (evaluation.shortNotice) {
+      livePreview = { tone: "info", text: SHORT_NOTICE_NOTE };
     }
   }
 
@@ -360,7 +392,12 @@ export function RequestForm({
                 control={control}
                 name="date"
                 render={({ field }) => (
-                  <DateField value={field.value} onChange={field.onChange} fromDate={today} />
+                  <DateField
+                    value={field.value}
+                    onChange={field.onChange}
+                    fromDate={today}
+                    isDateDisabled={openDates ? (date) => !openDates.has(toDateKey(date)) : undefined}
+                  />
                 )}
               />
               {errors.date ? <p className="text-xs text-destructive">{errors.date.message}</p> : null}
@@ -398,6 +435,7 @@ export function RequestForm({
                 name="startTime"
                 render={({ field }) => (
                   <TimeSlotPicker
+                    kind="start"
                     aria-label="Start time"
                     value={field.value}
                     disabled={!values.date}
@@ -423,6 +461,7 @@ export function RequestForm({
                 name="endTime"
                 render={({ field }) => (
                   <TimeSlotPicker
+                    kind="end"
                     aria-label="End time"
                     value={field.value}
                     disabled={!values.date}
@@ -442,14 +481,21 @@ export function RequestForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="purpose">Purpose</Label>
+              <Label htmlFor="purpose">
+                Purpose <span className="text-destructive" aria-hidden="true">*</span>
+              </Label>
               <Textarea
                 id="purpose"
                 rows={3}
+                required
+                maxLength={PURPOSE_MAX_LENGTH}
                 placeholder="What is this meeting for?"
                 aria-invalid={Boolean(errors.purpose)}
                 {...register("purpose")}
               />
+              <p className="text-right text-[11px] text-muted-foreground">
+                {(values.purpose ?? "").length}/{PURPOSE_MAX_LENGTH}
+              </p>
               {errors.purpose ? (
                 <p className="text-xs text-destructive">{errors.purpose.message}</p>
               ) : null}
@@ -521,7 +567,9 @@ export function RequestForm({
                     {values.startTime && values.endTime
                       ? `${formatTimeLabel(values.startTime)} – ${formatTimeLabel(values.endTime)}`
                       : "Pick a start and end time"}
-                    {values.participantCount ? ` · ${values.participantCount} participants` : ""}
+                    {values.participantCount
+                      ? ` · ${values.participantCount} ${values.participantCount === 1 ? "participant" : "participants"}`
+                      : ""}
                   </p>
                 </div>
               </div>

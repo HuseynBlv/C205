@@ -104,7 +104,7 @@ export function RequestsList({ requests }: { requests: RequestListItem[] }) {
                   <p className="truncate text-sm font-medium text-foreground hover:underline">{request.purpose}</p>
                   <p className="mt-0.5 text-sm text-muted-foreground">
                     {formatRange(request.startsAt, request.endsAt)} · {request.participantCount}{" "}
-                    participants
+                    {request.participantCount === 1 ? "participant" : "participants"}
                   </p>
                   {request.status === "REJECTED" && request.rejectionReason ? (
                     <p className="mt-1.5 text-sm text-[#8a3c37]">
@@ -114,7 +114,9 @@ export function RequestsList({ requests }: { requests: RequestListItem[] }) {
                 </Link>
                 <div className="flex shrink-0 items-center gap-2">
                   <ReservationStatusBadge status={request.status} />
-                  {!useFixtures && request.status === "APPROVED" ? (
+                  {!useFixtures &&
+                  request.status === "APPROVED" &&
+                  new Date(request.endsAt).getTime() > nowMs ? (
                     <CancelReservationButton reservationId={request.id} expectedVersion={request.version} />
                   ) : null}
                 </div>

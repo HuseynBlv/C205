@@ -129,6 +129,16 @@ export function MobileAgenda({
     [todayKey],
   );
 
+  // Room-local "HH:mm" now, kept in state (react-hooks/purity) so open
+  // hours that already ended today stop reading as bookable.
+  const [nowHHMM, setNowHHMM] = useState<string | null>(null);
+  useEffect(() => {
+    const tick = () => setNowHHMM(formatInTimeZone(new Date(), ROOM_TIMEZONE, "HH:mm"));
+    void Promise.resolve().then(tick);
+    const id = setInterval(tick, 60_000);
+    return () => clearInterval(id);
+  }, []);
+
   const [pickerFor, setPickerFor] = useState<number | null>(null);
   const [pickStart, setPickStart] = useState<string | null>(null);
   const [pickEnd, setPickEnd] = useState<string | null>(null);
@@ -237,7 +247,10 @@ export function MobileAgenda({
           selectedEntries.map((entry, i) => {
             const meta = KIND_META[entry.kind];
             const isReservation = entry.kind === "pending" || entry.kind === "approved";
-            const isWindow = entry.kind === "window";
+            const ended =
+              entry.kind === "window" &&
+              (selectedDate < todayKey || (selectedDate === todayKey && nowHHMM !== null && entry.endTime <= nowHHMM));
+            const isWindow = entry.kind === "window" && !ended;
             const clickable = isReservation && Boolean(entry.id);
             return (
               <div key={i} className="rounded-lg border border-border bg-card p-3">
@@ -272,7 +285,7 @@ export function MobileAgenda({
                       {formatTime(entry.startTime)} – {formatTime(entry.endTime)}
                     </p>
                     <p className={cn("text-xs font-medium", meta.textClass)}>
-                      {!isReservation && entry.title ? entry.title : meta.label}
+                      {ended ? "Ended" : !isReservation && entry.title ? entry.title : meta.label}
                     </p>
                   </div>
                   {isReservation ? (
@@ -298,6 +311,7 @@ export function MobileAgenda({
                     <div>
                       <p className="mb-1 text-xs font-medium text-muted-foreground">Start time</p>
                       <TimeSlotPicker
+                        kind="start"
                         aria-label="Start time"
                         value={pickStart ?? undefined}
                         getStatus={(v) => getSlotStatus(dayAvailability, timeToMinutes(v), timeToMinutes(v) + 30)}
@@ -307,6 +321,7 @@ export function MobileAgenda({
                     <div>
                       <p className="mb-1 text-xs font-medium text-muted-foreground">End time</p>
                       <TimeSlotPicker
+                        kind="end"
                         aria-label="End time"
                         value={pickEnd ?? undefined}
                         getStatus={(v) => getSlotStatus(dayAvailability, timeToMinutes(v) - 30, timeToMinutes(v))}

@@ -62,6 +62,15 @@ export function CalendarDaySummary({
         {ROOM_NAME} isn&apos;t open on {dateLabel}.
       </p>
     );
+  } else if (summary.hoursEnded) {
+    body = (
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <CalendarX2 className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+        Open hours have ended for {dateLabel}
+        {summary.approvedCount > 0 ? ` · ${summary.approvedCount} reserved` : ""}
+        {summary.pendingCount > 0 ? ` · ${summary.pendingCount} pending` : ""}
+      </p>
+    );
   } else if (summary.openRanges.length === 0) {
     body = (
       <p className="flex items-center gap-1.5 text-sm text-muted-foreground">

@@ -19,6 +19,11 @@ const STABLE_ERROR_MESSAGES: Record<string, string> = {
   STALE_RESERVATION_VERSION: "This request changed since you last loaded it. Refresh and try again.",
 };
 
+/** Advisory only — rule 4 asks for 48 hours' notice "normally", and only
+ * hard-requires it for 2h+ meetings (ADVANCE_NOTICE_REQUIRED). */
+export const SHORT_NOTICE_NOTE =
+  "Requests should normally be submitted at least 48 hours in advance. You can still submit this one — USG will consider it if the room is free.";
+
 export type StableErrorCode = keyof typeof STABLE_ERROR_MESSAGES;
 
 export function mapBookingError(message: string): string {

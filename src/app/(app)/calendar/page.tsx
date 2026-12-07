@@ -180,7 +180,7 @@ export default function CalendarPage() {
       {!useFixtures ? <AutoRefresh /> : null}
       <PageHeader
         title="Calendar"
-        description={`Published availability for C205 · times shown in ${ROOM_TIMEZONE}`}
+        description="Published availability for C205"
         actions={
           <NavButton href="/requests/new" className="hidden sm:inline-flex">
             Request {ROOM_NAME}

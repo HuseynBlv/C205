@@ -24,6 +24,9 @@ export interface DaySummary {
   openRanges: MinuteRange[];
   pendingCount: number;
   approvedCount: number;
+  /** Today only: there was open time, but all of it has already passed —
+   * distinct from "fully booked". */
+  hoursEnded: boolean;
 }
 
 type EventKind = "window" | "block" | "pending" | "approved";
@@ -112,8 +115,10 @@ export function computeDaySummary(
 
   const subtract = elapsedMinutes ? [...blocks, ...approved, { startMin: 0, endMin: elapsedMinutes }] : [...blocks, ...approved];
   const openRanges = subtractRanges(windows, subtract);
+  const hoursEnded =
+    elapsedMinutes !== undefined && windows.length > 0 && windows.every((w) => w.endMin <= elapsedMinutes);
 
-  return { hasWindows: windows.length > 0, openRanges, pendingCount, approvedCount };
+  return { hasWindows: windows.length > 0, openRanges, pendingCount, approvedCount, hoursEnded };
 }
 
 /**

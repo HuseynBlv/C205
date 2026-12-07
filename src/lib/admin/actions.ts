@@ -54,6 +54,27 @@ export async function removeAccountAction(profileId: string) {
   return callAccountRpc("set_account_status", profileId, "REMOVED", "Removed by USG");
 }
 
+/** Gives each USG admin their own admin account instead of sharing one,
+ * so the audit log records who actually did what. set_user_role refuses
+ * to demote the last active admin. */
+async function setRole(profileId: string, role: "USER" | "ADMIN"): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_user_role", { p_profile_id: profileId, p_role: role });
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  revalidatePath("/admin/accounts");
+  return { ok: true };
+}
+
+export async function makeAdminAction(profileId: string) {
+  return setRole(profileId, "ADMIN");
+}
+
+export async function removeAdminAction(profileId: string) {
+  return setRole(profileId, "USER");
+}
+
 /** Server-side mirror of the same pattern add_usg_notification_recipient()
  * itself enforces, so client-side feedback and the authoritative check
  * never drift apart. */

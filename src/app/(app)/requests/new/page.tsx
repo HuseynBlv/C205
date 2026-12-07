@@ -48,7 +48,8 @@ export default async function NewRequestPage({
         description="Fill in the date, time, purpose, and participant count."
         actions={
           <Button asChild variant="outline">
-            <Link href="/rules">
+            {/* New tab, so anything already typed into the form survives. */}
+            <Link href="/rules" target="_blank" rel="noopener noreferrer">
               <ScrollText aria-hidden="true" />
               Rules
             </Link>

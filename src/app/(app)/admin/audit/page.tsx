@@ -14,7 +14,9 @@ async function RealAuditLog() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("audit_events")
-    .select("id, occurred_at, actor_role, action, entity_table, entity_id, reason, actor:profiles(full_name)")
+    .select(
+      "id, occurred_at, actor_role, action, entity_table, entity_id, reason, actor:profiles(full_name), before_status:before_value->>account_status, after_status:after_value->>account_status, before_role:before_value->>role, after_role:after_value->>role, subject_name:after_value->>full_name",
+    )
     .order("occurred_at", { ascending: false })
     .limit(200);
 
@@ -31,6 +33,11 @@ async function RealAuditLog() {
     entityTable: e.entity_table,
     entityId: e.entity_id,
     reason: e.reason,
+    beforeStatus: e.before_status,
+    afterStatus: e.after_status,
+    beforeRole: e.before_role,
+    afterRole: e.after_role,
+    subjectName: e.subject_name,
   }));
 
   if (rows.length === 0) {

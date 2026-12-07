@@ -71,6 +71,7 @@ export function getSlotStatus(day: DayAvailability, startMin: number, endMin: nu
 export type ClientValidationCode =
   | "OUTSIDE_AVAILABILITY"
   | "RESERVATION_CONFLICT"
+  | "EXTENDED_MEETING_BUFFER_REQUIRED"
   | "ADVANCE_NOTICE_REQUIRED";
 
 /** Client-side preview mirroring submit_request's own checks (see
@@ -82,23 +83,36 @@ export function evaluateRequestedRange(
   startMin: number,
   endMin: number,
   opts: { startsAtMs: number; endsAtMs: number; nowMs: number },
-): { code: ClientValidationCode | null; overlapsPending: boolean } {
-  if (startMin >= endMin) return { code: null, overlapsPending: false };
+): { code: ClientValidationCode | null; overlapsPending: boolean; shortNotice: boolean } {
+  if (startMin >= endMin) return { code: null, overlapsPending: false, shortNotice: false };
 
   const overlapsPending = overlapsAny(day.pending, startMin, endMin);
 
-  if (!isFullyCovered(day.windows, startMin, endMin) || overlapsAny(day.blocks, startMin, endMin)) {
-    return { code: "OUTSIDE_AVAILABILITY", overlapsPending };
-  }
-  if (overlapsAny(day.approved, startMin, endMin)) {
-    return { code: "RESERVATION_CONFLICT", overlapsPending };
-  }
   const durationMs = opts.endsAtMs - opts.startsAtMs;
   const leadMs = opts.startsAtMs - opts.nowMs;
   const twoHoursMs = 2 * 60 * 60 * 1000;
   const fortyEightHoursMs = 48 * 60 * 60 * 1000;
-  if (durationMs >= twoHoursMs && leadMs < fortyEightHoursMs) {
-    return { code: "ADVANCE_NOTICE_REQUIRED", overlapsPending };
+  // Rule 4 only hard-requires 48 hours' notice for 2h+ meetings (see
+  // ADVANCE_NOTICE_REQUIRED); shorter ones are still allowed at short
+  // notice, but the user should be told the rule exists.
+  const shortNotice = leadMs < fortyEightHoursMs;
+
+  if (!isFullyCovered(day.windows, startMin, endMin) || overlapsAny(day.blocks, startMin, endMin)) {
+    return { code: "OUTSIDE_AVAILABILITY", overlapsPending, shortNotice };
   }
-  return { code: null, overlapsPending };
+  if (overlapsAny(day.approved, startMin, endMin)) {
+    return { code: "RESERVATION_CONFLICT", overlapsPending, shortNotice };
+  }
+  // Mirrors reservation_extended_meeting_nearby(): a > 2h meeting needs an
+  // hour's gap from any APPROVED > 2h meeting (pending ones don't count).
+  if (endMin - startMin > 120) {
+    const tooClose = day.approved.some(
+      (r) => r.endMin - r.startMin > 120 && r.startMin < endMin + 60 && startMin < r.endMin + 60,
+    );
+    if (tooClose) return { code: "EXTENDED_MEETING_BUFFER_REQUIRED", overlapsPending, shortNotice };
+  }
+  if (durationMs >= twoHoursMs && leadMs < fortyEightHoursMs) {
+    return { code: "ADVANCE_NOTICE_REQUIRED", overlapsPending, shortNotice };
+  }
+  return { code: null, overlapsPending, shortNotice };
 }

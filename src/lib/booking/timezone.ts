@@ -12,3 +12,9 @@ export function roomLocalToUtcIso(date: string, time: string): string {
 export function localDateTimeToUtcIso(localDateTime: string): string {
   return fromZonedTime(localDateTime, ROOM_TIMEZONE).toISOString();
 }
+
+/** Has the reservation/window ending at `endsAtIso` already ended? Server
+ * Components only — Client Components use useNowMs() instead. */
+export function hasEnded(endsAtIso: string): boolean {
+  return new Date(endsAtIso).getTime() <= Date.now();
+}

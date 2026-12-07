@@ -38,8 +38,8 @@ function formatDate(iso: string) {
 export function MonthlyPublishForm({ roomId }: { roomId: string }) {
   const [month, setMonth] = useState("");
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("17:00");
+  const [startTime, setStartTime] = useState(ROOM_OPEN_TIME);
+  const [endTime, setEndTime] = useState(ROOM_CLOSE_TIME);
   const [excludedDates, setExcludedDates] = useState<string[]>([]);
   const [newExcluded, setNewExcluded] = useState("");
   const [label, setLabel] = useState("Weekday hours");

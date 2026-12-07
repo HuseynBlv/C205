@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useNowMs } from "@/lib/hooks/use-now";
 import { CalendarClock, Info, ShieldCheck, Users } from "lucide-react";
 import {
   Sheet,
@@ -58,6 +59,8 @@ export function ReservationDetailsSheet({
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const nowMs = useNowMs();
+  const hasEnded = nowMs !== null && new Date(reservation.ends_at).getTime() <= nowMs;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -128,6 +131,11 @@ export function ReservationDetailsSheet({
             </Field>
           ) : null}
 
+          {hasEnded ? (
+            <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+              This reservation has already ended, so it can no longer be changed.
+            </p>
+          ) : (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
             {reservation.status === "PENDING" ? (
               <>
@@ -149,6 +157,7 @@ export function ReservationDetailsSheet({
               />
             ) : null}
           </div>
+          )}
         </div>
       </SheetContent>
     </Sheet>
